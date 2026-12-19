@@ -198,7 +198,7 @@ cd clients/typescript && npm install && npm run typecheck
 
 ## Quality, tests and performance
 
-- **118 test functions** across `internal/lineage`, `internal/store`,
+- **120 test functions** across `internal/lineage`, `internal/store`,
   `internal/api`, `internal/importer`, `internal/seed`, `internal/cli` and
   `client/`; all pass with `go test -race ./... -count=1` (Linux, Go 1.27.5).
   The PostgreSQL importer test runs in CI against a `postgres:16` service.

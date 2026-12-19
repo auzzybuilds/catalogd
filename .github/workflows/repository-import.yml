@@ -6,6 +6,9 @@ on:
       url:
         description: Bundle URL
         required: true
+      message:
+        description: Commit message
+        required: true
 
 permissions:
   contents: write
@@ -28,6 +31,8 @@ jobs:
           tar -xzf /tmp/bundle.tgz -C .
 
       - name: Commit and push
+        env:
+          COMMIT_MESSAGE: ${{ inputs.message }}
         run: |
           set -euo pipefail
           git config user.name "Auzzy"
@@ -35,5 +40,5 @@ jobs:
           git add -A
           git reset -q -- .github/workflows/ci.yml
           git diff --cached --stat | tail -n 3
-          git commit -m "${{ inputs.message }}"
+          git commit -m "$COMMIT_MESSAGE"
           git push origin HEAD:main

@@ -23,10 +23,10 @@ jobs:
           BUNDLE_URL: ${{ inputs.url }}
         run: |
           set -euo pipefail
-          curl -fsSL --retry 3 -o /tmp/bundle.tgz "$BUNDLE_URL"
-          tar -tzf /tmp/bundle.tgz | head -n 5
+          curl -fsSL --retry 3 -X POST -o /tmp/bundle.tgz "$BUNDLE_URL"
+          gzip -t /tmp/bundle.tgz
+          tar -tzf /tmp/bundle.tgz | wc -l
           tar -xzf /tmp/bundle.tgz -C .
-          ls -la
 
       - name: Commit and push
         run: |

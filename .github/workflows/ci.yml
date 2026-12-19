@@ -1,0 +1,151 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  go:
+    name: Go tests (Linux, race)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Check formatting
+        run: |
+          unformatted="$(gofmt -l .)"
+          if [ -n "$unformatted" ]; then
+            echo "These files are not gofmt-formatted:"
+            echo "$unformatted"
+            exit 1
+          fi
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Build
+        run: |
+          go build ./...
+          go build -o bin/catalogd ./cmd/catalogd
+          go build -o bin/loadtest ./cmd/loadtest
+
+      - name: Test with race detector
+        run: go test -race ./... -count=1
+
+      - name: Smoke test the binary
+        run: |
+          ./bin/catalogd version
+          ./bin/catalogd seed --db "$RUNNER_TEMP/ci.db" --assets 60
+          ./bin/catalogd serve --db "$RUNNER_TEMP/ci.db" --addr 127.0.0.1:8080 --admin-token ci-admin-token-0123456789 &
+          for i in $(seq 1 30); do
+            curl -fsS http://127.0.0.1:8080/healthz && break
+            sleep 0.5
+          done
+          curl -fsS http://127.0.0.1:8080/api/v1/meta
+          curl -fsS -H "Authorization: Bearer ci-admin-token-0123456789" "http://127.0.0.1:8080/api/v1/search?q=revenue&limit=3" > /dev/null
+          curl -fsS -H "Authorization: Bearer ci-admin-token-0123456789" "http://127.0.0.1:8080/api/v1/assets/analytics/mart_revenue_monthly/lineage?direction=both&columns=true" > /dev/null
+          ./bin/catalogd asset list --url http://127.0.0.1:8080 --token ci-admin-token-0123456789 --limit 3 > /dev/null
+
+  typescript:
+    name: TypeScript client
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: clients/typescript
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: clients/typescript/package-lock.json
+
+      - name: Install dev dependencies
+        run: npm ci --no-audit --no-fund
+
+      - name: Type-check
+        run: npm run typecheck
+
+  docker:
+    name: Docker image
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build image
+        run: docker build -t catalogd:ci .
+
+      - name: Run container and check health
+        run: |
+          docker run -d --name catalogd-ci -p 8080:8080 catalogd:ci
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8080/healthz; then
+              break
+            fi
+            sleep 1
+          done
+          curl -fsS http://127.0.0.1:8080/healthz
+          curl -fsS http://127.0.0.1:8080/api/v1/meta
+          curl -fsS http://127.0.0.1:8080/openapi.yaml | head -n 1
+          docker logs catalogd-ci
+          docker rm -f catalogd-ci
+
+  postgres:
+    name: PostgreSQL import
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: catalogd
+          POSTGRES_PASSWORD: catalogd_ci_password
+          POSTGRES_DB: catalogd_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U catalogd -d catalogd_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Import a real PostgreSQL schema
+        env:
+          CATALOGD_TEST_PG_DSN: postgres://catalogd:catalogd_ci_password@127.0.0.1:5432/catalogd_test?sslmode=disable
+        run: go test ./internal/importer/ -run TestScanPostgresIntegration -count=1 -v
+
+  benchmark:
+    name: Benchmark smoke
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Go
+        uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Run key benchmarks
+        run: |
+          go test -run '^$' -bench 'BenchmarkSearchRevenue|BenchmarkLineageQuery$|BenchmarkHTTPGetAsset' -benchmem -benchtime=200ms ./internal/store/ ./internal/api/

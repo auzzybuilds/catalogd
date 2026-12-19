@@ -513,8 +513,8 @@ func (s *Store) touchTokenUsed(ctx context.Context, id int64) {
 
 // BootstrapAdmin creates the first admin user and token when the database has
 // no users. fixedToken, when non-empty, is used as the token secret so
-// deployments can supply CATALOGD_ADMIN_TOKEN. The returned token is only
-// available at bootstrap time.
+// deployments can supply CATALOGD_ADMIN_TOKEN. If users already exist and
+// fixedToken is non-empty, it makes sure that token authenticates as an admin.
 func (s *Store) BootstrapAdmin(ctx context.Context, fixedToken string) (token string, created bool, err error) {
 	fixedToken = strings.TrimSpace(fixedToken)
 	if fixedToken != "" && len(fixedToken) < 16 {
@@ -525,10 +525,46 @@ func (s *Store) BootstrapAdmin(ctx context.Context, fixedToken string) (token st
 		if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM users`).Scan(&n); err != nil {
 			return err
 		}
+		now := s.nowStr()
 		if n > 0 {
+			if fixedToken == "" {
+				return nil
+			}
+			// An explicit admin token must work on an existing database too,
+			// for example after seeding or a restart with the same flag.
+			prefix, secret, hash := customToken(fixedToken)
+			var owner, role string
+			var revoked sql.NullString
+			err := tx.QueryRowContext(ctx, `SELECT t.user_id, t.revoked_at, u.role FROM api_tokens t JOIN users u ON u.username = t.user_id WHERE t.token_hash = ?`, hash).Scan(&owner, &revoked, &role)
+			if err == nil {
+				if role == "admin" && (!revoked.Valid || revoked.String == "") {
+					return nil
+				}
+				if _, err := tx.ExecContext(ctx, `DELETE FROM api_tokens WHERE token_hash = ?`, hash); err != nil {
+					return err
+				}
+			} else if !errors.Is(err, sql.ErrNoRows) {
+				return err
+			}
+			var adminUser string
+			err = tx.QueryRowContext(ctx, `SELECT username FROM users WHERE role = 'admin' ORDER BY CASE WHEN username = 'admin' THEN 0 ELSE 1 END, username LIMIT 1`).Scan(&adminUser)
+			if errors.Is(err, sql.ErrNoRows) {
+				adminUser = "admin"
+				if _, err := tx.ExecContext(ctx, `INSERT INTO users (username, role, created_at) VALUES ('admin', 'admin', ?)`, now); err != nil {
+					return err
+				}
+			} else if err != nil {
+				return err
+			}
+			if _, err := tx.ExecContext(ctx, `INSERT INTO api_tokens (user_id, name, prefix, token_hash, created_at) VALUES (?, 'bootstrap', ?, ?, ?)`, adminUser, prefix, hash, now); err != nil {
+				return err
+			}
+			if err := s.auditTx(ctx, tx, Actor{Username: "system", Type: "system"}, "user.bootstrap", "user", adminUser, map[string]any{"role": "admin", "fixedToken": true}, ""); err != nil {
+				return err
+			}
+			token = secret
 			return nil
 		}
-		now := s.nowStr()
 		if _, err := tx.ExecContext(ctx, `INSERT INTO users (username, role, created_at) VALUES ('admin', 'admin', ?)`, now); err != nil {
 			return err
 		}

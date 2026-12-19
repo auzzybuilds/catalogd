@@ -111,6 +111,77 @@ func TestBootstrapAdminFixedToken(t *testing.T) {
 	}
 }
 
+func TestBootstrapAdminFixedTokenOnExistingDatabase(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "catalog.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	first, created, err := st.BootstrapAdmin(ctx, "")
+	if err != nil || !created {
+		t.Fatalf("first bootstrap: created=%v err=%v", created, err)
+	}
+	const fixed = "fixed-admin-token-0123456789"
+	if _, created, err := st.BootstrapAdmin(ctx, fixed); err != nil || created {
+		t.Fatalf("fixed token on existing database: created=%v err=%v", created, err)
+	}
+	actor, err := st.Authenticate(ctx, fixed)
+	if err != nil {
+		t.Fatalf("authenticate fixed token: %v", err)
+	}
+	if actor.Username != "admin" || actor.Role != catalog.RoleAdmin {
+		t.Fatalf("unexpected actor: %+v", actor)
+	}
+	if _, err := st.Authenticate(ctx, first); err != nil {
+		t.Fatalf("first token must keep working: %v", err)
+	}
+	// Repeated calls are idempotent and do not duplicate the token row.
+	for i := 0; i < 2; i++ {
+		if _, created, err := st.BootstrapAdmin(ctx, fixed); err != nil || created {
+			t.Fatalf("repeat bootstrap: created=%v err=%v", created, err)
+		}
+	}
+	admin := Actor{Username: "admin", Role: catalog.RoleAdmin, Type: "user"}
+	tokens, err := st.ListTokens(ctx, admin, "admin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(tokens) != 2 {
+		t.Fatalf("want 2 tokens (generated + fixed), got %d", len(tokens))
+	}
+}
+
+func TestBootstrapAdminFixedTokenReclaimsRevokedOrForeignToken(t *testing.T) {
+	ctx := context.Background()
+	st, err := Open(filepath.Join(t.TempDir(), "catalog.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer st.Close()
+	if _, _, err := st.BootstrapAdmin(ctx, ""); err != nil {
+		t.Fatal(err)
+	}
+	admin := Actor{Username: "admin", Role: catalog.RoleAdmin, Type: "user"}
+	if _, err := st.CreateUser(ctx, admin, "viewer", catalog.RoleViewer); err != nil {
+		t.Fatal(err)
+	}
+	const fixed = "reclaimed-admin-token-0123456789"
+	if _, err := st.CreateTokenWithSecret(ctx, admin, "viewer", "foreign", fixed); err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := st.BootstrapAdmin(ctx, fixed); err != nil {
+		t.Fatal(err)
+	}
+	actor, err := st.Authenticate(ctx, fixed)
+	if err != nil {
+		t.Fatalf("authenticate fixed token: %v", err)
+	}
+	if actor.Username != "admin" || actor.Role != catalog.RoleAdmin {
+		t.Fatalf("fixed token must belong to admin after bootstrap, got %+v", actor)
+	}
+}
+
 func TestBootstrapAdminGeneratedToken(t *testing.T) {
 	ctx := context.Background()
 	st, err := Open(filepath.Join(t.TempDir(), "catalog.db"))

@@ -1,0 +1,1368 @@
+openapi: 3.1.0
+info:
+  title: Catalogd API
+  version: 0.1.0
+  summary: Self-hosted data and AI asset catalog
+  description: |
+    Catalogd is a single-binary data and AI asset catalog. It stores assets
+    (tables, files, datasets, dashboards, ML models, AI agents and skills) with
+    columns, version history, SQL lineage, quality checks, RBAC grants, users,
+    API tokens and an audit log.
+
+    All `/api/v1` endpoints need a token in `Authorization: Bearer <token>` or
+    `X-API-Key: <token>`. Tokens are created with `catalogd token create`, the
+    bootstrap admin flow, or the seed command and are stored as SHA-256 hashes.
+
+    Roles are `admin`, `editor` and `viewer`. Public assets are readable by any
+    role; restricted assets and namespaces need a grant (read, write or admin).
+  license:
+    name: MIT
+    url: https://github.com/auzzybuilds/catalogd/blob/main/LICENSE
+servers:
+  - url: http://localhost:8080
+    description: Default local server
+tags:
+  - name: System
+    description: Health, metadata and documentation endpoints
+  - name: Identity
+    description: Current user, users and API tokens
+  - name: Assets
+    description: Assets, columns and version history
+  - name: Lineage
+    description: SQL lineage parsing and upstream/downstream graphs
+  - name: Search
+    description: Ranked full-text search
+  - name: Quality
+    description: Quality checks and check runs
+  - name: Governance
+    description: Namespaces, grants and the audit log
+  - name: Import
+    description: Import PostgreSQL or SQLite metadata
+security:
+  - bearerAuth: []
+  - apiKeyAuth: []
+paths:
+  /healthz:
+    get:
+      tags: [System]
+      summary: Liveness probe
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status: { type: string, examples: [ok] }
+                  version: { type: string, examples: [0.1.0] }
+                  uptimeSeconds: { type: integer }
+        "503":
+          $ref: "#/components/responses/Error"
+  /api/v1/meta:
+    get:
+      tags: [System]
+      summary: API metadata
+      security: []
+      responses:
+        "200":
+          description: Name, version, auth scheme and OpenAPI location
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  name: { type: string }
+                  version: { type: string }
+                  apiVersion: { type: string }
+                  auth: { type: string }
+                  openapi: { type: string }
+  /openapi.yaml:
+    get:
+      tags: [System]
+      summary: This OpenAPI specification
+      security: []
+      responses:
+        "200":
+          description: OpenAPI 3.1 document as YAML
+          content:
+            application/yaml:
+              schema: { type: string }
+  /api/v1/me:
+    get:
+      tags: [Identity]
+      summary: Current principal
+      responses:
+        "200":
+          description: Actor, role, grants and coarse permissions
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Me"
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v1/stats:
+    get:
+      tags: [System]
+      summary: Catalog overview for the dashboard
+      responses:
+        "200":
+          description: Counts for readable assets
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Stats"
+        "401":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets:
+    get:
+      tags: [Assets]
+      summary: List assets
+      parameters:
+        - $ref: "#/components/parameters/Namespace"
+        - name: type
+          in: query
+          schema: { $ref: "#/components/schemas/AssetType" }
+        - name: owner
+          in: query
+          schema: { type: string }
+        - name: tag
+          in: query
+          schema: { type: string }
+        - name: health
+          in: query
+          schema: { type: string, enum: [healthy, failing, pending, unknown] }
+        - name: sort
+          in: query
+          schema: { type: string, enum: [updated, name, created, version], default: updated }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Page of assets
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/Asset" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Assets]
+      summary: Create an asset
+      description: |
+        Requires an editor or admin role, ownership of the namespace, or a
+        write/admin grant. SQL definitions (`SELECT`, `CREATE TABLE AS`,
+        `CREATE VIEW`, `INSERT ... SELECT`) build lineage automatically.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetInput" }
+      responses:
+        "201":
+          description: Asset created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+    get:
+      tags: [Assets]
+      summary: Get an asset with columns and health
+      responses:
+        "200":
+          description: Asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags: [Assets]
+      summary: Update an asset and bump its version
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetPatch" }
+      responses:
+        "200":
+          description: Updated asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    put:
+      tags: [Assets]
+      summary: Alias of PATCH
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/AssetPatch" }
+      responses:
+        "200":
+          description: Updated asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Asset" }
+    delete:
+      tags: [Assets]
+      summary: Delete an asset
+      description: Removes the asset, its columns, checks, versions and lineage edges. The audit log is kept.
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}/versions:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+    get:
+      tags: [Assets]
+      summary: List version history
+      responses:
+        "200":
+          description: Versions newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/AssetVersion" }
+                  total: { type: integer }
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}/versions/{version}:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+      - name: version
+        in: path
+        required: true
+        schema: { type: integer, minimum: 1 }
+    get:
+      tags: [Assets]
+      summary: Get one stored version snapshot
+      responses:
+        "200":
+          description: Version snapshot
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AssetVersion" }
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}/lineage:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+    get:
+      tags: [Lineage]
+      summary: Upstream and downstream lineage graph
+      parameters:
+        - name: direction
+          in: query
+          schema: { type: string, enum: [both, upstream, downstream], default: both }
+        - name: depth
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 10, default: 3 }
+        - name: columns
+          in: query
+          schema: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Lineage subgraph around the asset
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineageGraph" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/lineage/sql:
+    post:
+      tags: [Lineage]
+      summary: Parse SQL and store table-level and column-level lineage
+      description: |
+        Accepts one or more `SELECT`, `CREATE TABLE ... AS`, `CREATE VIEW` or
+        `INSERT ... SELECT` statements. Targets and sources that do not exist
+        yet are auto-registered as `table` assets. A bare `SELECT` without a
+        `target` is a preview: nothing is stored and the parsed mappings are
+        returned.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [sql]
+              properties:
+                sql: { type: string }
+                target: { type: string, description: "Optional target for bare SELECT, e.g. analytics.fct_orders" }
+      responses:
+        "200":
+          description: Preview result (bare SELECT without target)
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineageResult" }
+        "201":
+          description: Lineage stored
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/LineageResult" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v1/search:
+    get:
+      tags: [Search]
+      summary: Ranked full-text search
+      description: |
+        Searches names, columns, descriptions, tags and owners with BM25
+        ranking plus a substring fallback. Inline operators are supported:
+        `type:`, `tag:`, `owner:`, `ns:` and `health:`.
+      parameters:
+        - name: q
+          in: query
+          schema: { type: string }
+        - name: type
+          in: query
+          description: Comma separated asset types
+          schema: { type: string }
+        - name: tag
+          in: query
+          description: Comma separated tags (all must match)
+          schema: { type: string }
+        - $ref: "#/components/parameters/Namespace"
+        - name: owner
+          in: query
+          schema: { type: string }
+        - name: health
+          in: query
+          schema: { type: string, enum: [healthy, failing, pending, unknown] }
+        - name: hasChecks
+          in: query
+          schema: { type: boolean }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Ranked hits with facets
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/SearchResult" }
+        "400":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}/checks:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+    get:
+      tags: [Quality]
+      summary: List quality checks for an asset
+      responses:
+        "200":
+          description: Checks with last run status
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/QualityCheck" }
+                  total: { type: integer }
+        "404":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Quality]
+      summary: Attach a quality check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckInput" }
+      responses:
+        "201":
+          description: Check created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QualityCheck" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}/checks/{id}:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+      - $ref: "#/components/parameters/CheckID"
+    patch:
+      tags: [Quality]
+      summary: Update a check
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckPatch" }
+      responses:
+        "200":
+          description: Updated check
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/QualityCheck" }
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [Quality]
+      summary: Delete a check and its runs
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/assets/{namespace}/{name}/checks/{id}/runs:
+    parameters:
+      - $ref: "#/components/parameters/NamespacePath"
+      - $ref: "#/components/parameters/NamePath"
+      - $ref: "#/components/parameters/CheckID"
+    get:
+      tags: [Quality]
+      summary: List runs for a check
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 50 }
+      responses:
+        "200":
+          description: Runs newest first
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/CheckRun" }
+                  total: { type: integer }
+    post:
+      tags: [Quality]
+      summary: Record a check run
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CheckRunInput" }
+      responses:
+        "201":
+          description: Run recorded; asset health updates automatically
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/CheckRun" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v1/checks/failing:
+    get:
+      tags: [Quality]
+      summary: Failing checks for the dashboard
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, default: 20 }
+      responses:
+        "200":
+          description: Failing or errored latest runs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/FailingCheck" }
+                  total: { type: integer }
+  /api/v1/namespaces:
+    get:
+      tags: [Governance]
+      summary: List readable namespaces
+      responses:
+        "200":
+          description: Namespaces with asset counts
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Namespace" }
+                  total: { type: integer }
+    post:
+      tags: [Governance]
+      summary: Create a namespace
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NamespaceInput" }
+      responses:
+        "201":
+          description: Namespace created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Namespace" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/namespaces/{name}:
+    parameters:
+      - name: name
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Governance]
+      summary: Get a namespace
+      responses:
+        "200":
+          description: Namespace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Namespace" }
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags: [Governance]
+      summary: Update namespace description, owner or visibility
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NamespacePatch" }
+      responses:
+        "200":
+          description: Updated namespace
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Namespace" }
+        "403":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [Governance]
+      summary: Delete an empty namespace
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/grants:
+    get:
+      tags: [Governance]
+      summary: List grants (admin only)
+      responses:
+        "200":
+          description: Grants
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Grant" }
+                  total: { type: integer }
+        "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Governance]
+      summary: Create a grant (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/GrantInput" }
+      responses:
+        "201":
+          description: Grant created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Grant" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v1/grants/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      tags: [Governance]
+      summary: Delete a grant (admin only)
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/users:
+    get:
+      tags: [Identity]
+      summary: List users (admin only)
+      responses:
+        "200":
+          description: Users
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/User" }
+                  total: { type: integer }
+        "403":
+          $ref: "#/components/responses/Error"
+    post:
+      tags: [Identity]
+      summary: Create a user (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [username, role]
+              properties:
+                username: { type: string }
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "201":
+          description: User created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+  /api/v1/users/{username}:
+    parameters:
+      - name: username
+        in: path
+        required: true
+        schema: { type: string }
+    get:
+      tags: [Identity]
+      summary: Get a user (admin or self)
+      responses:
+        "200":
+          description: User
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags: [Identity]
+      summary: Change a user role (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role: { $ref: "#/components/schemas/Role" }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "403":
+          $ref: "#/components/responses/Error"
+    delete:
+      tags: [Identity]
+      summary: Delete a user (admin only)
+      responses:
+        "204":
+          description: Deleted
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/tokens:
+    get:
+      tags: [Identity]
+      summary: List tokens
+      parameters:
+        - name: user
+          in: query
+          schema: { type: string }
+      responses:
+        "200":
+          description: Tokens (secret is never listed)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: "#/components/schemas/Token" }
+                  total: { type: integer }
+    post:
+      tags: [Identity]
+      summary: Create an API token
+      description: The plaintext secret is returned once in the response. Only its hash and lookup prefix are stored.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string }
+                user: { type: string, description: "Admins may create tokens for other users" }
+      responses:
+        "201":
+          description: Token created with one-time secret
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Token" }
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v1/tokens/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema: { type: integer }
+    delete:
+      tags: [Identity]
+      summary: Revoke a token
+      responses:
+        "204":
+          description: Revoked
+        "403":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+  /api/v1/audit:
+    get:
+      tags: [Governance]
+      summary: Query the audit log (editor or admin)
+      parameters:
+        - name: actor
+          in: query
+          schema: { type: string }
+        - name: action
+          in: query
+          schema: { type: string, examples: [asset.create] }
+        - name: resourceType
+          in: query
+          schema: { type: string }
+        - name: resourceId
+          in: query
+          schema: { type: string }
+        - name: since
+          in: query
+          schema: { type: string, format: date-time }
+        - name: until
+          in: query
+          schema: { type: string, format: date-time }
+        - $ref: "#/components/parameters/Limit"
+        - $ref: "#/components/parameters/Offset"
+      responses:
+        "200":
+          description: Audit entries newest first
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: "#/components/schemas/Page"
+                  - type: object
+                    properties:
+                      items:
+                        type: array
+                        items: { $ref: "#/components/schemas/AuditEntry" }
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v1/import:
+    post:
+      tags: [Import]
+      summary: Import database tables, columns and foreign keys (admin only)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                driver: { type: string, enum: [postgres, sqlite], default: postgres }
+                dsn: { type: string, description: "PostgreSQL DSN or SQLite file path" }
+                schema: { type: string, description: PostgreSQL schema (default public) }
+                namespace: { type: string, description: Target namespace (default from schema or database name) }
+                owner: { type: string }
+                dryRun: { type: boolean, default: false }
+      responses:
+        "200":
+          description: Import summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+  /api/v1/import/sqlite:
+    post:
+      tags: [Import]
+      summary: Upload a SQLite database file and import it (admin only)
+      parameters:
+        - name: namespace
+          in: query
+          schema: { type: string }
+        - name: owner
+          in: query
+          schema: { type: string }
+        - name: dryRun
+          in: query
+          schema: { type: boolean, default: false }
+      requestBody:
+        required: true
+        description: Raw SQLite database file bytes (max 256 MiB)
+        content:
+          application/octet-stream:
+            schema: { type: string, format: binary }
+      responses:
+        "200":
+          description: Import summary
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/ImportResult" }
+        "400":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+        "413":
+          $ref: "#/components/responses/Error"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: "API token, e.g. Authorization: Bearer cd_ab12cd_<secret>"
+    apiKeyAuth:
+      type: apiKey
+      in: header
+      name: X-API-Key
+  parameters:
+    Namespace:
+      name: namespace
+      in: query
+      schema: { type: string }
+    NamespacePath:
+      name: namespace
+      in: path
+      required: true
+      schema: { type: string, examples: [analytics] }
+    NamePath:
+      name: name
+      in: path
+      required: true
+      schema: { type: string, examples: [fct_orders] }
+    CheckID:
+      name: id
+      in: path
+      required: true
+      schema: { type: integer, minimum: 1 }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 1000, default: 50 }
+    Offset:
+      name: offset
+      in: query
+      schema: { type: integer, minimum: 0, default: 0 }
+  responses:
+    Error:
+      description: Error response
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum: [invalid_input, invalid_json, unauthorized, forbidden, not_found, conflict, unsupported_media_type, payload_too_large, internal_error, import_failed, unhealthy]
+            message: { type: string }
+    AssetType:
+      type: string
+      enum: [table, file, dataset, dashboard, model, agent, skill]
+    Role:
+      type: string
+      enum: [admin, editor, viewer]
+    Column:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        type: { type: string }
+        description: { type: string }
+        nullable: { type: boolean, default: true }
+        primaryKey: { type: boolean }
+        ordinal: { type: integer }
+    Asset:
+      type: object
+      required: [id, namespace, name, fullName, type, description, owner, tags, visibility, columns, version, health, createdAt, updatedAt]
+      properties:
+        id: { type: integer }
+        namespace: { type: string }
+        name: { type: string }
+        fullName: { type: string }
+        type: { $ref: "#/components/schemas/AssetType" }
+        description: { type: string }
+        owner: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        visibility: { type: string, enum: [public, restricted] }
+        definition: { type: string }
+        format: { type: string }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/Column" }
+        version: { type: integer }
+        health: { type: string, enum: [healthy, failing, pending, unknown] }
+        createdBy: { type: string }
+        updatedBy: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    AssetInput:
+      type: object
+      required: [name]
+      properties:
+        namespace: { type: string, default: default }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AssetType" }
+        description: { type: string }
+        owner: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        visibility: { type: string, enum: [public, restricted], default: public }
+        definition: { type: string }
+        format: { type: string }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/Column" }
+        message: { type: string }
+    AssetPatch:
+      type: object
+      properties:
+        type: { $ref: "#/components/schemas/AssetType" }
+        description: { type: string }
+        owner: { type: string }
+        tags:
+          type: array
+          items: { type: string }
+        visibility: { type: string, enum: [public, restricted] }
+        definition: { type: string }
+        format: { type: string }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/Column" }
+        message: { type: string }
+    AssetVersion:
+      type: object
+      properties:
+        assetId: { type: integer }
+        version: { type: integer }
+        snapshot: { type: object, additionalProperties: true }
+        message: { type: string }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    LineageEdge:
+      type: object
+      required: [source, target, kind]
+      properties:
+        id: { type: integer }
+        source: { type: string }
+        sourceColumn: { type: string }
+        target: { type: string }
+        targetColumn: { type: string }
+        kind: { type: string, enum: [table, column, reference] }
+        transform: { type: string }
+    GraphNode:
+      type: object
+      required: [asset, namespace, name, type, health, depth]
+      properties:
+        asset: { type: string }
+        namespace: { type: string }
+        name: { type: string }
+        type: { $ref: "#/components/schemas/AssetType" }
+        health: { type: string }
+        owner: { type: string }
+        depth: { type: integer, description: "Negative for upstream, 0 for the root, positive for downstream" }
+    LineageGraph:
+      type: object
+      properties:
+        root: { type: string }
+        direction: { type: string, enum: [both, upstream, downstream] }
+        depth: { type: integer }
+        columns: { type: boolean }
+        nodes:
+          type: array
+          items: { $ref: "#/components/schemas/GraphNode" }
+        edges:
+          type: array
+          items: { $ref: "#/components/schemas/LineageEdge" }
+        upstream:
+          type: array
+          items: { type: string }
+        downstream:
+          type: array
+          items: { type: string }
+        generatedAt: { type: string, format: date-time }
+        stats:
+          type: object
+          additionalProperties: { type: integer }
+        truncated: { type: boolean, description: "True when the graph hit the 200 node cap" }
+    ColumnMapping:
+      type: object
+      properties:
+        sourceNamespace: { type: string }
+        sourceAsset: { type: string }
+        sourceColumn: { type: string }
+        targetColumn: { type: string }
+        transform: { type: string }
+        direct: { type: boolean }
+    LineageStatementResult:
+      type: object
+      properties:
+        kind: { type: string, examples: [CREATE_TABLE_AS] }
+        target: { type: string }
+        sourceTables:
+          type: array
+          items: { type: string }
+        outputColumns:
+          type: array
+          items: { type: string }
+        columnMappings: { type: integer }
+        tableEdges: { type: integer }
+        columnEdges: { type: integer }
+    LineageResult:
+      type: object
+      properties:
+        preview: { type: boolean }
+        statements:
+          type: array
+          items: { $ref: "#/components/schemas/LineageStatementResult" }
+        targets:
+          type: array
+          items: { type: string }
+        sources:
+          type: array
+          items: { type: string }
+        edgesAdded: { type: integer }
+        assetsCreated:
+          type: array
+          items: { type: string }
+        columnMappings:
+          type: array
+          items: { $ref: "#/components/schemas/ColumnMapping" }
+        outputColumns:
+          type: array
+          items: { type: string }
+    SearchHit:
+      type: object
+      properties:
+        asset: { $ref: "#/components/schemas/Asset" }
+        score: { type: number }
+        snippet: { type: string }
+        matchedColumns:
+          type: array
+          items: { type: string }
+        matchedFields:
+          type: array
+          items: { type: string }
+    SearchResult:
+      type: object
+      properties:
+        query: { type: string }
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }
+        hits:
+          type: array
+          items: { $ref: "#/components/schemas/SearchHit" }
+        facets:
+          type: object
+          properties:
+            types: { type: object, additionalProperties: { type: integer } }
+            namespaces: { type: object, additionalProperties: { type: integer } }
+            owners: { type: object, additionalProperties: { type: integer } }
+            tags: { type: object, additionalProperties: { type: integer } }
+            health: { type: object, additionalProperties: { type: integer } }
+        terms:
+          type: array
+          items: { type: string }
+        tookMs: { type: number }
+        warning: { type: string }
+    Me:
+      type: object
+      properties:
+        username: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        authType: { type: string, enum: [user, system] }
+        grants:
+          type: array
+          items: { $ref: "#/components/schemas/Grant" }
+        permissions:
+          type: object
+          additionalProperties: { type: boolean }
+    Stats:
+      type: object
+      properties:
+        assets: { type: integer }
+        byType: { type: object, additionalProperties: { type: integer } }
+        byHealth: { type: object, additionalProperties: { type: integer } }
+        namespaces: { type: integer }
+        columns: { type: integer }
+        owners: { type: integer }
+        lineageEdges: { type: integer }
+        checks: { type: integer }
+        failingChecks: { type: integer }
+        pendingChecks: { type: integer }
+        grants: { type: integer }
+        tokens: { type: integer }
+        users: { type: integer }
+        auditEntries: { type: integer }
+        version: { type: string }
+        uptimeSeconds: { type: integer }
+    QualityCheck:
+      type: object
+      properties:
+        id: { type: integer }
+        asset: { type: string }
+        name: { type: string }
+        kind: { type: string, enum: [not_null, unique, row_count, freshness, accepted_values, expression, custom] }
+        description: { type: string }
+        config: { type: object, additionalProperties: true }
+        enabled: { type: boolean }
+        lastStatus: { type: string, description: "Empty when the check has never run" }
+        lastMessage: { type: string }
+        lastRunAt: { type: string, format: date-time }
+        lastDurationMs: { type: integer }
+        runCount: { type: integer }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    CheckInput:
+      type: object
+      required: [name, kind]
+      properties:
+        name: { type: string }
+        kind: { type: string, enum: [not_null, unique, row_count, freshness, accepted_values, expression, custom] }
+        description: { type: string }
+        config: { type: object, additionalProperties: true }
+        enabled: { type: boolean, default: true }
+    CheckPatch:
+      type: object
+      properties:
+        name: { type: string }
+        kind: { type: string }
+        description: { type: string }
+        config: { type: object, additionalProperties: true }
+        enabled: { type: boolean }
+    CheckRun:
+      type: object
+      properties:
+        id: { type: integer }
+        checkId: { type: integer }
+        check: { type: string }
+        status: { type: string, enum: [pass, warn, fail, error] }
+        message: { type: string }
+        metrics: { type: object, additionalProperties: true }
+        durationMs: { type: integer }
+        ranAt: { type: string, format: date-time }
+        ranBy: { type: string }
+    CheckRunInput:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string, enum: [pass, warn, fail, error] }
+        message: { type: string }
+        metrics: { type: object, additionalProperties: true }
+        durationMs: { type: integer, minimum: 0 }
+    FailingCheck:
+      type: object
+      properties:
+        asset: { type: string }
+        assetType: { $ref: "#/components/schemas/AssetType" }
+        checkId: { type: integer }
+        check: { type: string }
+        kind: { type: string }
+        status: { type: string }
+        message: { type: string }
+        lastRunAt: { type: string, format: date-time }
+        assetOwner: { type: string }
+    Namespace:
+      type: object
+      properties:
+        name: { type: string }
+        description: { type: string }
+        owner: { type: string }
+        visibility: { type: string, enum: [public, restricted] }
+        assetCount: { type: integer }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    NamespaceInput:
+      type: object
+      required: [name]
+      properties:
+        name: { type: string }
+        description: { type: string }
+        owner: { type: string }
+        visibility: { type: string, enum: [public, restricted], default: public }
+    NamespacePatch:
+      type: object
+      properties:
+        description: { type: string }
+        owner: { type: string }
+        visibility: { type: string, enum: [public, restricted] }
+    Grant:
+      type: object
+      properties:
+        id: { type: integer }
+        subjectType: { type: string, enum: [user, role] }
+        subject: { type: string }
+        scopeType: { type: string, enum: [asset, namespace] }
+        scope: { type: string }
+        permission: { type: string, enum: [read, write, admin] }
+        createdBy: { type: string }
+        createdAt: { type: string, format: date-time }
+    GrantInput:
+      type: object
+      required: [subjectType, subject, scopeType, scope, permission]
+      properties:
+        subjectType: { type: string, enum: [user, role] }
+        subject: { type: string }
+        scopeType: { type: string, enum: [asset, namespace] }
+        scope: { type: string, examples: ["analytics.fct_orders", analytics] }
+        permission: { type: string, enum: [read, write, admin] }
+    User:
+      type: object
+      properties:
+        username: { type: string }
+        role: { $ref: "#/components/schemas/Role" }
+        createdAt: { type: string, format: date-time }
+    Token:
+      type: object
+      properties:
+        id: { type: integer }
+        user: { type: string }
+        name: { type: string }
+        prefix: { type: string }
+        secret: { type: string, description: "Only present in the create response" }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
+        revokedAt: { type: string, format: date-time }
+    AuditEntry:
+      type: object
+      properties:
+        id: { type: integer }
+        time: { type: string, format: date-time }
+        actor: { type: string }
+        actorType: { type: string, enum: [user, system] }
+        action: { type: string }
+        resourceType: { type: string }
+        resourceId: { type: string }
+        details: { type: object, additionalProperties: true }
+        ip: { type: string }
+    ImportResult:
+      type: object
+      properties:
+        driver: { type: string, enum: [postgres, sqlite] }
+        tables: { type: integer }
+        columns: { type: integer }
+        assetsCreated: { type: integer }
+        assetsUpdated: { type: integer }
+        assetsUnchanged: { type: integer }
+        referenceEdges: { type: integer }
+        namespaces:
+          type: array
+          items: { type: string }
+        assets:
+          type: array
+          items: { type: string }
+        scanned:
+          type: array
+          items: { type: object, additionalProperties: true }
+    Page:
+      type: object
+      properties:
+        items:
+          type: array
+          items: {}
+        total: { type: integer }
+        limit: { type: integer }
+        offset: { type: integer }

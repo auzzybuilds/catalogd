@@ -1,0 +1,23 @@
+# Keep the Docker build context small and reproducible.
+.git
+.github
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+/catalogd
+/loadtest
+/bin
+/dist
+docs/screenshots
+clients/typescript/node_modules
+clients/typescript/dist
+node_modules
+.env
+.env.*
+*.md
+!README.md
+coverage.*
+*.prof
+.DS_Store

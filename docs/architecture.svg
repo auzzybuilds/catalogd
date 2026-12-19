@@ -1,0 +1,146 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 640" width="980" height="640" role="img" aria-labelledby="title desc" font-family="ui-sans-serif, system-ui, -apple-system, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif">
+  <title id="title">Catalogd architecture</title>
+  <desc id="desc">One Go binary embeds the web dashboard, OpenAPI spec and static files, serves a REST API with auth, RBAC and audit middleware, runs catalog, SQL lineage, search, quality check and importer logic, and persists to a single SQLite file.</desc>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#64748b"/>
+    </marker>
+    <linearGradient id="hdr" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#4f46e5"/>
+      <stop offset="1" stop-color="#0d9488"/>
+    </linearGradient>
+    <filter id="shadow" x="-5%" y="-5%" width="110%" height="115%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.5" flood-color="#0f172a" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <rect x="0" y="0" width="980" height="640" fill="#f1f5f9"/>
+  <rect x="0" y="0" width="980" height="58" fill="url(#hdr)"/>
+  <text x="28" y="36" fill="#ffffff" font-size="21" font-weight="700">Catalogd architecture</text>
+  <text x="952" y="36" fill="#e0e7ff" font-size="13" text-anchor="end">one static Go binary · one SQLite file · zero external services</text>
+
+  <!-- Layer 1: clients -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="82" width="924" height="84" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="44" y="104" font-size="12" font-weight="700" fill="#475569" letter-spacing="0.06em">CLIENTS</text>
+  <g font-size="13" fill="#0f172a" text-anchor="middle">
+    <rect x="44" y="114" width="164" height="40" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="126" y="132" font-weight="700">Web dashboard</text>
+    <text x="126" y="147" font-size="11" fill="#475569">embedded HTML/CSS/JS · SVG graphs</text>
+
+    <rect x="222" y="114" width="164" height="40" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="304" y="132" font-weight="700">catalogd CLI</text>
+    <text x="304" y="147" font-size="11" fill="#475569">asset · lineage · search · import · grant</text>
+
+    <rect x="400" y="114" width="164" height="40" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="482" y="132" font-weight="700">Go client</text>
+    <text x="482" y="147" font-size="11" fill="#475569">client/ package · net/http</text>
+
+    <rect x="578" y="114" width="164" height="40" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="660" y="132" font-weight="700">TypeScript client</text>
+    <text x="660" y="147" font-size="11" fill="#475569">clients/typescript · fetch</text>
+
+    <rect x="756" y="114" width="180" height="40" rx="8" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="846" y="132" font-weight="700">curl / any HTTP tool</text>
+    <text x="846" y="147" font-size="11" fill="#475569">REST + OpenAPI 3.1 spec</text>
+  </g>
+
+  <line x1="490" y1="168" x2="490" y2="196" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="502" y="187" font-size="11" fill="#475569">HTTPS / JSON · Bearer token or X-API-Key</text>
+
+  <!-- Layer 2: HTTP API -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="200" width="924" height="132" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="44" y="222" font-size="12" font-weight="700" fill="#0f766e" letter-spacing="0.06em">HTTP API — net/http router, middleware chain</text>
+  <g font-size="12" fill="#0f172a">
+    <rect x="44" y="232" width="140" height="40" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="114" y="249" text-anchor="middle" font-weight="700">Auth</text>
+    <text x="114" y="264" text-anchor="middle" font-size="10.5" fill="#475569">SHA-256 token lookup</text>
+
+    <rect x="194" y="232" width="140" height="40" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="264" y="249" text-anchor="middle" font-weight="700">RBAC + grants</text>
+    <text x="264" y="264" text-anchor="middle" font-size="10.5" fill="#475569">admin / editor / viewer</text>
+
+    <rect x="344" y="232" width="140" height="40" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="414" y="249" text-anchor="middle" font-weight="700">Guardrails</text>
+    <text x="414" y="264" text-anchor="middle" font-size="10.5" fill="#475569">CSP · no-store · body limits</text>
+
+    <rect x="494" y="232" width="140" height="40" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="564" y="249" text-anchor="middle" font-weight="700">Audit context</text>
+    <text x="564" y="264" text-anchor="middle" font-size="10.5" fill="#475569">actor · IP · request id</text>
+
+    <rect x="644" y="232" width="140" height="40" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="714" y="249" text-anchor="middle" font-weight="700">Errors + JSON</text>
+    <text x="714" y="264" text-anchor="middle" font-size="10.5" fill="#475569">stable code + message</text>
+
+    <rect x="794" y="232" width="142" height="40" rx="7" fill="#f0fdfa" stroke="#99f6e4"/>
+    <text x="865" y="249" text-anchor="middle" font-weight="700">Embedded files</text>
+    <text x="865" y="264" text-anchor="middle" font-size="10.5" fill="#475569">UI · /openapi.yaml · /docs</text>
+
+    <rect x="44" y="280" width="892" height="40" rx="7" fill="#f8fafc" stroke="#cbd5e1"/>
+    <text x="56" y="297" font-size="11.5" font-weight="700" fill="#334155">/api/v1 routes</text>
+    <text x="56" y="312" font-size="11" fill="#475569">/assets · /assets/{ns}/{name}/versions · /lineage · /lineage/sql · /search · /checks/failing · /namespaces · /grants · /users · /tokens · /audit · /import · /import/sqlite · /stats · /me · /meta · /healthz</text>
+  </g>
+
+  <line x1="490" y1="332" x2="490" y2="360" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="502" y="351" font-size="11" fill="#475569">permission-checked calls with the resolved Access set</text>
+
+  <!-- Layer 3: domain core -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="364" width="924" height="146" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="44" y="386" font-size="12" font-weight="700" fill="#4338ca" letter-spacing="0.06em">DOMAIN CORE — internal packages</text>
+  <g font-size="12.5" fill="#0f172a">
+    <rect x="44" y="396" width="204" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="56" y="414" font-weight="700">catalog</text>
+    <text x="56" y="430" font-size="10.5" fill="#475569">assets · columns · namespaces · names</text>
+
+    <rect x="260" y="396" width="204" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="272" y="414" font-weight="700">lineage parser</text>
+    <text x="272" y="430" font-size="10.5" fill="#475569">SQL → table + column edges, no deps</text>
+
+    <rect x="476" y="396" width="204" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="488" y="414" font-weight="700">search</text>
+    <text x="488" y="430" font-size="10.5" fill="#475569">ranked FTS · facets · filters · snippets</text>
+
+    <rect x="692" y="396" width="244" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="704" y="414" font-weight="700">quality checks</text>
+    <text x="704" y="430" font-size="10.5" fill="#475569">check definitions · runs · asset health</text>
+
+    <rect x="44" y="452" width="204" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="56" y="470" font-weight="700">access control</text>
+    <text x="56" y="486" font-size="10.5" fill="#475569">roles · grants · restricted visibility</text>
+
+    <rect x="260" y="452" width="204" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="272" y="470" font-weight="700">importer</text>
+    <text x="272" y="486" font-size="10.5" fill="#475569">scan Postgres / SQLite · FK → reference</text>
+
+    <rect x="476" y="452" width="204" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="488" y="470" font-weight="700">audit</text>
+    <text x="488" y="486" font-size="10.5" fill="#475569">every change, who / what / when / where</text>
+
+    <rect x="692" y="452" width="244" height="46" rx="7" fill="#eef2ff" stroke="#c7d2fe"/>
+    <text x="704" y="470" font-weight="700">seed</text>
+    <text x="704" y="486" font-size="10.5" fill="#475569">deterministic 540-asset demo catalog</text>
+  </g>
+
+  <line x1="490" y1="510" x2="490" y2="538" stroke="#64748b" stroke-width="2" marker-end="url(#arrow)"/>
+  <text x="502" y="529" font-size="11" fill="#475569">transactions · version snapshots · access predicates in SQL</text>
+
+  <!-- Layer 4: storage -->
+  <g filter="url(#shadow)">
+    <rect x="28" y="542" width="924" height="74" rx="10" fill="#ffffff" stroke="#cbd5e1"/>
+  </g>
+  <text x="44" y="563" font-size="12" font-weight="700" fill="#475569" letter-spacing="0.06em">STORAGE — embedded in the binary or on disk</text>
+  <g font-size="12.5" fill="#0f172a">
+    <rect x="44" y="572" width="420" height="32" rx="7" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="58" y="593" font-weight="700">SQLite (modernc.org/sqlite, pure Go, WAL)</text>
+    <text x="452" y="593" font-size="11" fill="#475569" text-anchor="end">single file · transactions</text>
+
+    <rect x="476" y="572" width="460" height="32" rx="7" fill="#ecfdf5" stroke="#a7f3d0"/>
+    <text x="490" y="593" font-weight="700">go:embed — web/static SPA, favicon, docs/openapi.yaml</text>
+  </g>
+</svg>

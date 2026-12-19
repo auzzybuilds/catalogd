@@ -1,0 +1,35 @@
+services:
+  catalogd:
+    build:
+      context: .
+      args:
+        VERSION: "0.1.0"
+    image: catalogd:local
+    container_name: catalogd
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      # Leave unset to have the server generate an admin token on first start
+      # (it is printed once to the container logs). Set a value of at least
+      # 16 characters to use a fixed bootstrap token.
+      CATALOGD_ADMIN_TOKEN: ${CATALOGD_ADMIN_TOKEN:-}
+    volumes:
+      - catalogd-data:/data
+    command: ["serve", "--addr", ":8080", "--db", "/data/catalogd.db"]
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 30s
+      timeout: 3s
+      retries: 3
+      start_period: 5s
+    security_opt:
+      - no-new-privileges:true
+    read_only: true
+    # SQLite import uploads are staged in /tmp (cap 256 MiB), so the tmpfs is
+    # sized above that limit.
+    tmpfs:
+      - /tmp:size=512m,mode=1777
+
+volumes:
+  catalogd-data:

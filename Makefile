@@ -5,7 +5,7 @@ VERSION ?= 0.1.0
 BIN_DIR ?= bin
 DB ?= catalogd.db
 ADDR ?= :8080
-LDFLAGS := -s -w -X github.com/auzzybuilds/catalogd/internal/catalog.Version=$(VERSION)
+LDFLAGS := -s -w -X github.com/verkstaddev/catalogd/internal/catalog.Version=$(VERSION)
 
 .PHONY: help build run seed test test-race bench loadtest vet fmt typecheck docker clean
 

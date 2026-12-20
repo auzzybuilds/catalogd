@@ -1199,7 +1199,7 @@
             h('pre', { class: 'code' }, 'export CATALOGD_URL=' + origin + '\nexport CATALOGD_TOKEN=<your token>\n\n' + sample),
             h('div', { class: 'row mt-12 wrap' }, h('button', { class: 'btn btn-sm', onclick: () => copyText(sample) }, icon('copy', 13), 'Copy curl'), h('a', { class: 'btn btn-sm', href: '#/api' }, 'CLI: catalogd --help'))),
           h('div', { class: 'card card-pad mt-16' }, h('h3', { class: 'card-title mb-8' }, 'Clients'),
-            h('p', { class: 'card-sub' }, 'Go: ', h('code', null, 'github.com/auzzybuilds/catalogd/client'), ' — TypeScript: ', h('code', null, 'clients/typescript/catalogd.ts'), '. The single binary also ships the ', h('code', null, 'catalogd'), ' CLI for assets, lineage, search, grants, audit and database import.')))));
+            h('p', { class: 'card-sub' }, 'Go: ', h('code', null, 'github.com/verkstaddev/catalogd/client'), ' — TypeScript: ', h('code', null, 'clients/typescript/catalogd.ts'), '. The single binary also ships the ', h('code', null, 'catalogd'), ' CLI for assets, lineage, search, grants, audit and database import.')))));
   }
 
   // ---------------------------------------------------------------------------

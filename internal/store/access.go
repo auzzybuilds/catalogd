@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/catalog"
 )
 
 func isAdmin(a Actor) bool { return a.Role == catalog.RoleAdmin }

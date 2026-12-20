@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/catalog"
 )
 
 // NamespaceInput creates or updates a namespace.

@@ -10,10 +10,10 @@ import (
 	"sync"
 	"testing"
 
-	"github.com/auzzybuilds/catalogd"
-	"github.com/auzzybuilds/catalogd/internal/api"
-	"github.com/auzzybuilds/catalogd/internal/seed"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd"
+	"github.com/verkstaddev/catalogd/internal/api"
+	"github.com/verkstaddev/catalogd/internal/seed"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 var (

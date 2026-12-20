@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/lineage"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/lineage"
 )
 
 const assetSelect = `

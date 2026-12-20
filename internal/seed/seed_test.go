@@ -8,9 +8,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/seed"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/seed"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 var seedNow = time.Date(2026, 12, 19, 12, 0, 0, 0, time.UTC)

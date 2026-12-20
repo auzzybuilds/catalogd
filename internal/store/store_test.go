@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/catalog"
 )
 
 const testAdminToken = "test-admin-token-0123456789"

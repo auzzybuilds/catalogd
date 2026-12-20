@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/seed"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/seed"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 const benchAssets = 1200

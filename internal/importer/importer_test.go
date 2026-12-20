@@ -10,9 +10,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/importer"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/importer"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 const importerAdminToken = "importer-admin-token-0123456789"

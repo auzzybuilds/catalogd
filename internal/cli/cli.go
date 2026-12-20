@@ -19,12 +19,12 @@ import (
 	"text/tabwriter"
 	"time"
 
-	"github.com/auzzybuilds/catalogd"
-	"github.com/auzzybuilds/catalogd/client"
-	"github.com/auzzybuilds/catalogd/internal/api"
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/seed"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd"
+	"github.com/verkstaddev/catalogd/client"
+	"github.com/verkstaddev/catalogd/internal/api"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/seed"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 const usageText = `Catalogd - self-hosted data and AI asset catalog

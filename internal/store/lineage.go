@@ -8,8 +8,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/lineage"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/lineage"
 )
 
 // LineageStatementResult summarizes what one SQL statement contributed.

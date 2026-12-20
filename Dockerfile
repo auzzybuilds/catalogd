@@ -15,7 +15,7 @@ COPY . .
 # binary without CGO is possible.
 ARG VERSION=0.1.0
 RUN CGO_ENABLED=0 GOOS=linux go build -trimpath \
-    -ldflags="-s -w -X github.com/auzzybuilds/catalogd/internal/catalog.Version=${VERSION}" \
+    -ldflags="-s -w -X github.com/verkstaddev/catalogd/internal/catalog.Version=${VERSION}" \
     -o /out/catalogd ./cmd/catalogd \
  && CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /out/loadtest ./cmd/loadtest
 

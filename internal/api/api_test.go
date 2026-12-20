@@ -18,9 +18,9 @@ import (
 
 	_ "modernc.org/sqlite"
 
-	"github.com/auzzybuilds/catalogd"
-	"github.com/auzzybuilds/catalogd/internal/api"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd"
+	"github.com/verkstaddev/catalogd/internal/api"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 const adminToken = "api-admin-token-0123456789"

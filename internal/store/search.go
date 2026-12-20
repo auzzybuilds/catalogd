@@ -7,7 +7,7 @@ import (
 	"time"
 	"unicode"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/catalog"
 )
 
 const ftsCandidateLimit = 5000

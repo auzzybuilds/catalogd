@@ -1,4 +1,4 @@
-module github.com/auzzybuilds/catalogd
+module github.com/verkstaddev/catalogd
 
 go 1.27.5
 

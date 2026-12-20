@@ -3,7 +3,7 @@ package store
 import (
 	"context"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/catalog"
 )
 
 // Stats computes the catalog overview for the dashboard. Only assets the

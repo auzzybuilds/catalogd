@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/importer"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/importer"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 // ---------------------------------------------------------------------------

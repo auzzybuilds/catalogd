@@ -4,8 +4,8 @@ import (
 	"net/http"
 	"strings"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
-	"github.com/auzzybuilds/catalogd/internal/store"
+	"github.com/verkstaddev/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/store"
 )
 
 func (s *Server) handleListAssets(w http.ResponseWriter, r *http.Request) {

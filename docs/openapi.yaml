@@ -17,7 +17,7 @@ info:
     role; restricted assets and namespaces need a grant (read, write or admin).
   license:
     name: MIT
-    url: https://github.com/auzzybuilds/catalogd/blob/main/LICENSE
+    url: https://github.com/verkstaddev/catalogd/blob/main/LICENSE
 servers:
   - url: http://localhost:8080
     description: Default local server

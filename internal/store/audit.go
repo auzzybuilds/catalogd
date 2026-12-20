@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/auzzybuilds/catalogd/internal/catalog"
+	"github.com/verkstaddev/catalogd/internal/catalog"
 )
 
 // auditTx appends an audit log entry inside tx. Every mutating store method

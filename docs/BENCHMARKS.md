@@ -66,7 +66,7 @@ these numbers isolate router + middleware + JSON encoding overhead.
 ```text
 goos: linux
 goarch: amd64
-pkg: github.com/auzzybuilds/catalogd/internal/store
+pkg: github.com/verkstaddev/catalogd/internal/store
 cpu: Intel(R) Xeon(R) E-2386G CPU @ 3.50GHz
 BenchmarkGetAsset-2                1035    1185994 ns/op    11465 B/op     227 allocs/op
 BenchmarkListAssetsPage-2           127    9384545 ns/op  2868760 B/op   46969 allocs/op
@@ -78,7 +78,7 @@ BenchmarkStats-2                    229    6692253 ns/op  1686103 B/op   21610 a
 BenchmarkAuditList-2               4809     262985 ns/op    80492 B/op    1599 allocs/op
 BenchmarkCreateAsset-2              565    2283211 ns/op    24284 B/op     471 allocs/op
 
-pkg: github.com/auzzybuilds/catalogd/internal/api
+pkg: github.com/verkstaddev/catalogd/internal/api
 cpu: Intel(R) Xeon(R) E-2386G CPU @ 3.50GHz
 BenchmarkHTTPGetAsset-2             897    1365859 ns/op    25015 B/op     458 allocs/op
 BenchmarkHTTPListAssets-2           100   10373528 ns/op  3029853 B/op   47284 allocs/op

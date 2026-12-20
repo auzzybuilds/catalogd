@@ -5,7 +5,7 @@ package main
 import (
 	"os"
 
-	"github.com/auzzybuilds/catalogd/internal/cli"
+	"github.com/verkstaddev/catalogd/internal/cli"
 )
 
 func main() {

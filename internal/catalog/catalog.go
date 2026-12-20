@@ -12,7 +12,7 @@ import (
 
 // Version is the Catalogd release version. It can be overridden at build time:
 //
-//	go build -ldflags "-X github.com/auzzybuilds/catalogd/internal/catalog.Version=1.2.3"
+//	go build -ldflags "-X github.com/verkstaddev/catalogd/internal/catalog.Version=1.2.3"
 var Version = "0.1.0"
 
 // AssetType identifies the kind of catalog asset.
